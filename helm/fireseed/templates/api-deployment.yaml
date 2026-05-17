@@ -75,8 +75,6 @@ spec:
                   key: admin-password
             - name: APP_NAMESPACE
               value: {{ .Values.appNamespace | default "fireseed-apps" | quote }}
-            - name: SQUID_DEFAULT_HOSTS_JSON
-              value: {{ .Values.squid.defaultHosts | toJson | quote }}
           readinessProbe:
             httpGet:
               path: /health

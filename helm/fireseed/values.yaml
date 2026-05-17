@@ -67,7 +67,14 @@ tolerations: []
 # role per FireseedApp on whichever PostgreSQL is in use. The external master
 # user must therefore have CREATEDB + CREATEROLE (the RDS master user does).
 postgres:
-  image: postgres:16
+  # Postgres 17 — matches prod RDS targets (17.x) and the pg_dump/psql
+  # client installed in the api image (postgresql-client v17 on the
+  # current Debian base). Keeping client + server on the same major
+  # avoids the v17 client emitting GUCs (e.g. transaction_timeout) that
+  # older servers reject — relevant to the project-snapshot dump/restore
+  # path. Upgrading an existing v16 PVC needs a manual pg_dumpall +
+  # restore cycle — not automated on boot.
+  image: postgres:17
   user: fireseed
   database: fireseed
   storage: 5Gi
@@ -245,25 +252,13 @@ browser:
 squid:
   replicas: 1
   port: 3128
-  # Initial host allowlist — seeded into AllowedHost rows on first
-  # platform boot AND rendered into squid's allowed_hosts.txt at
-  # chart install. Admins extend the list at runtime via Settings →
-  # Hosts (the api PATCHes the configmap and rolls the squid pod);
-  # extending here adds them on every fresh install + on every helm
-  # upgrade that runs against an unseeded DB. After first boot the
-  # api is authoritative — helm upgrades will NOT clobber a list the
-  # admin extended via the UI (the configmap's data is overwritten
-  # by helm but the AllowedHost rows persist; the next mutation
-  # syncs the configmap back to match the DB).
-  defaultHosts:
-    - hostname: pypi.org
-      description: Python Package Index
-    - hostname: files.pythonhosted.org
-      description: PyPI file downloads
-    - hostname: registry.npmjs.org
-      description: npm registry
-    - hostname: cdn.jsdelivr.net
-      description: jsDelivr CDN
+  # Platform built-in hosts (pypi.org, files.pythonhosted.org,
+  # registry.npmjs.org, cdn.jsdelivr.net) are inlined as an ACL in
+  # squid.conf — see helm/fireseed/templates/squid-configmap.yaml.
+  # Admin-added hosts live in the AllowedHost table and are PATCHed
+  # into allowed_hosts.txt on every mutation. Helm doesn't manage
+  # allowed_hosts.txt after first install (the configmap template
+  # uses `lookup` to preserve the live value across upgrades).
   resources:
     requests:
       cpu: 50m

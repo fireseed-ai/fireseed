@@ -20,7 +20,7 @@ spec:
           {{- include "fireseed.podPlacement" . | nindent 10 }}
           containers:
             - name: backup
-              image: postgres:16
+              image: {{ .Values.postgres.image | quote }}
               command:
                 - /bin/sh
                 - -c
