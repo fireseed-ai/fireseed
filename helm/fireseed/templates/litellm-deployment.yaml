@@ -1,3 +1,53 @@
+{{- if .Values.litellm.external.url }}
+# A forwarder, not a proxy: the LiteLLM lives elsewhere (litellm.external.url).
+# Same name, port and pod label as the bundled proxy, so nothing that calls it
+# — nor anything that selects it — changes.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fireseed-litellm
+  namespace: {{ include "fireseed.namespace" . }}
+  labels:
+    app: fireseed-litellm
+    {{- include "fireseed.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: fireseed-litellm
+  template:
+    metadata:
+      labels:
+        app: fireseed-litellm
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/litellm-configmap.yaml") . | sha256sum }}
+    spec:
+{{- include "fireseed.imagePullSecrets" . }}
+      {{- include "fireseed.podPlacement" . | nindent 6 }}
+      containers:
+        - name: forwarder
+          image: {{ .Values.litellm.external.forwarderImage }}
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 4000
+          volumeMounts:
+            - name: config
+              mountPath: /etc/nginx/conf.d/default.conf
+              subPath: default.conf
+          readinessProbe:
+            tcpSocket: { port: 4000 }
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: { port: 4000 }
+            periodSeconds: 15
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { cpu: 500m, memory: 128Mi }
+      volumes:
+        - name: config
+          configMap:
+            name: fireseed-litellm-forward
+{{- else }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -25,9 +75,25 @@ spec:
           # Dockerfile only added EXPOSE + CMD on top, so re-pushing
           # the 295 MB base layer to Docker Hub gained us nothing and
           # routinely 400'd the registry's blob-upload session.
-          # Pin a versioned-stable tag (per BerriAI's post-incident
+          # Pin an exact version tag (per BerriAI's post-incident
           # advisory) instead of a rolling 'main-stable' alias.
-          image: {{ .Values.litellm.image | default "ghcr.io/berriai/litellm-database:v1.83.10-stable" }}
+          # No '-stable' suffix: BerriAI stopped publishing those
+          # after v1.83.14 — plain vX.Y.Z is the release tag now.
+          #
+          # Floor is v1.95: the proxy refetches its model cost map
+          # from GitHub main on every boot, so the map learns new
+          # models (and their capability flags) while the pinned code
+          # does not. Before v1.95 the adaptive-thinking gate
+          # name-matched Claude 4.6/4.7 instead of reading the map's
+          # supports_adaptive_thinking flag, so any Claude >= 5 the
+          # map advertised got the legacy thinking={type:enabled}
+          # shape and Bedrock 400'd every reasoning call. v1.95+
+          # reads the flag, so new models work without a bump.
+          #
+          # Plain litellm image, not litellm-database: BerriAI stopped
+          # publishing litellm-database after v1.110.4. The plain image
+          # carries the same Prisma schema and migrates the DB on boot.
+          image: {{ .Values.litellm.image | default "ghcr.io/berriai/litellm:v1.113.1" }}
           imagePullPolicy: {{ .Values.global.imagePullPolicy | default "IfNotPresent" }}
           ports:
             - containerPort: 4000
@@ -140,3 +206,4 @@ spec:
         - name: config
           configMap:
             name: fireseed-litellm-config
+{{- end }}

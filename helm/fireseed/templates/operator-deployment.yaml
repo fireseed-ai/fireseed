@@ -28,6 +28,13 @@ spec:
               value: "http://fireseed-api:{{ .Values.api.port }}"
             - name: BASE_DOMAIN
               value: {{ .Values.baseDomain | quote }}
+            # This release's platform: where its apps' egress proxy lives.
+            - name: PLATFORM_NAMESPACE
+              value: {{ include "fireseed.namespace" . | quote }}
+            {{- with .Values.operator.watchNamespaces }}
+            - name: WATCH_NAMESPACES
+              value: {{ join "," . | quote }}
+            {{- end }}
             - name: IMAGE_PULL_POLICY
               value: {{ .Values.global.imagePullPolicy | default "IfNotPresent" | quote }}
             - name: IMAGE_BASE_PYTHON

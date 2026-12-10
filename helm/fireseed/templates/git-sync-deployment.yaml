@@ -23,6 +23,7 @@ spec:
         app: fireseed-git-sync
     spec:
 {{- include "fireseed.imagePullSecrets" . }}
+      {{- include "fireseed.podPlacement" . | nindent 6 }}
       containers:
         - name: git-sync
           image: {{ include "fireseed.image" (dict "global" .Values.global "name" "fireseed-git-sync" "chart" .Chart) }}

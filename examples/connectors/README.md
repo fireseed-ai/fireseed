@@ -12,12 +12,12 @@ Quick verify after adding (replace `<connector>` with the slug you used):
 
 ```bash
 curl -H "Authorization: Bearer $FIRESEED_PROJECT_TOKEN" \
-  https://fireseed.lamb-mirach.ts.net/api/proxy/<connector>/fact
+  https://<your-fireseed-host>/api/proxy/<connector>/fact
 ```
 
 Or read the spec back via the new spec endpoint:
 
 ```bash
 curl -H "Authorization: Bearer $FIRESEED_PROJECT_TOKEN" \
-  https://fireseed.lamb-mirach.ts.net/api/connectors/<connector>/openapi.json
+  https://<your-fireseed-host>/api/connectors/<connector>/openapi.json
 ```

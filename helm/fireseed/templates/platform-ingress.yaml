@@ -56,7 +56,7 @@ spec:
                 name: fireseed-api
                 port:
                   number: {{ .Values.api.port }}
-          {{- if and .Values.litellm.database.enabled .Values.litellm.ui.pathPrefix }}
+          {{- if and (or .Values.litellm.external.url .Values.litellm.database.enabled) .Values.litellm.ui.pathPrefix }}
           # LiteLLM admin UI. SERVER_ROOT_PATH on the deployment makes
           # the proxy aware of this prefix so generated URLs resolve.
           - path: {{ .Values.litellm.ui.pathPrefix }}

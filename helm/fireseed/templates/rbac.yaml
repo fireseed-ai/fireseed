@@ -15,7 +15,9 @@ metadata:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: fireseed-operator
+  # Named for the release's namespace: cluster-scoped, so two installs on one
+  # cluster would otherwise fight over one object.
+  name: fireseed-operator-{{ include "fireseed.namespace" . }}
   labels:
     {{- include "fireseed.labels" . | nindent 4 }}
 rules:
@@ -44,7 +46,7 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: fireseed-operator
+  name: fireseed-operator-{{ include "fireseed.namespace" . }}
   labels:
     {{- include "fireseed.labels" . | nindent 4 }}
 subjects:
@@ -53,7 +55,7 @@ subjects:
     namespace: {{ include "fireseed.namespace" . }}
 roleRef:
   kind: ClusterRole
-  name: fireseed-operator
+  name: fireseed-operator-{{ include "fireseed.namespace" . }}
   apiGroup: rbac.authorization.k8s.io
 
 # ─────────────────────────────────────────────────────────────

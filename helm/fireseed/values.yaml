@@ -152,6 +152,11 @@ ui:
 
 operator:
   replicas: 1
+  # The app namespaces this release's operator reconciles. Empty: all of them,
+  # so one operator serves every platform on the cluster (the demo relies on
+  # it). A second platform with its own operator — a dev build beside
+  # production — needs both to list their own, or both reconcile every app.
+  watchNamespaces: []
   resources:
     requests:
       cpu: 100m
@@ -163,11 +168,22 @@ operator:
 litellm:
   replicas: 1
   port: 4000
+  # A LiteLLM the platform shares rather than bundles — e.g. one in its own
+  # namespace serving several apps (the home stack's, http://litellm.litellm.svc.cluster.local:4000).
+  # When set, `fireseed-litellm` becomes a forwarder to it: the api, the
+  # /litellm route and the admin passport keep their one address, and this
+  # release runs no proxy and no database for it. The Secret's litellm-key must
+  # be that proxy's master key.
+  external:
+    url: ""
+    forwarderImage: nginx:1.29-alpine
   # The chart pulls BerriAI's official upstream image directly —
   # we don't rebuild a fork. Override here to pin a different tag
   # or to switch to a digest pin for supply-chain hardening, e.g.
-  #   image: "ghcr.io/berriai/litellm-database:v1.83.10-stable@sha256:..."
-  # Leave unset to use the chart default (a versioned stable tag).
+  #   image: "ghcr.io/berriai/litellm:v1.113.1@sha256:..."
+  # Leave unset to use the chart default (an exact version tag).
+  # Don't pin below v1.102 — earlier proxies mis-map reasoning for
+  # Claude >= 5 on Bedrock. See templates/litellm-deployment.yaml.
   image: ""
   # Fallback chains the proxy tries on RateLimitError / 5xx /
   # context-overflow / content-policy refusals before failing the
@@ -191,7 +207,7 @@ litellm:
       memory: 1Gi
     limits:
       cpu: 1000m
-      # The official litellm-database image holds ~1.5GB during prisma
+      # The official litellm image holds ~1.5GB during prisma
       # migrate on first boot. 1Gi OOM-killed at 24s with no logs (exit
       # 137). Steady-state usage is closer to 600MB.
       memory: 2Gi

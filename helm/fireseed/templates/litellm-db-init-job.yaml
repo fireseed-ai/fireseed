@@ -1,4 +1,4 @@
-{{- if .Values.litellm.database.enabled }}
+{{- if and .Values.litellm.database.enabled (not .Values.litellm.external.url) }}
 # Idempotent provisioning of the LiteLLM database.
 #
 # LiteLLM uses the same postgres user + password as the rest of the
